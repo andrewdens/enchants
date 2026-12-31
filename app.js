@@ -799,10 +799,14 @@ function parseGear(raw, member) {
     try { data = JSON.parse(raw); } catch { invalid(); }
     if (data.version !== 1 || !data.items || !data.ench || !data.inv) invalid();
   } else if (raw.startsWith("SG1;")) {
-    const [, name, ...pieces] = raw.replace(/[\r\n]/g, "").split(";");
+    const [, first, ...pieces] = raw.replace(/[\r\n]/g, "").split(";");
     if (pieces.pop() !== "END") throw new Error("The export is cut off. Run /sg and copy the full string through ;END.");
-    // Sonder Gear 1.0 can include UnitName's second return value (realm).
-    if (pieces.length && !pieces[0].includes(":") && !/^\d/.test(pieces[0])) pieces.shift();
+    // Original Forever exports put the surname in its own field.
+    const surname = pieces.length && !pieces[0].includes(":") ? pieces.shift() : "";
+    const name = surname ? first + " " + surname : first;
+    if (!surname && member.name.startsWith(first + " ")) {
+      throw new Error("This export is missing your surname. Update Sonder Gear to 1.0.2 or later and run /sg again.");
+    }
     data = { name, items: {}, ench: {}, inv: {}, ids: {} };
     for (const piece of pieces) {
       const match = /^(\d+):(\d+):(\d*):INVTYPE_([A-Z0-9_]+):(.+)$/.exec(piece);
