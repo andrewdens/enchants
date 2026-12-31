@@ -799,12 +799,14 @@ function parseGear(raw, member) {
     try { data = JSON.parse(raw); } catch { invalid(); }
     if (data.version !== 1 || !data.items || !data.ench || !data.inv) invalid();
   } else if (raw.startsWith("SG1;")) {
-    const [, name, ...pieces] = raw.split(";");
-    if (pieces.pop() !== "END") invalid();
+    const [, name, ...pieces] = raw.replace(/[\r\n]/g, "").split(";");
+    if (pieces.pop() !== "END") throw new Error("The export is cut off. Run /sg and copy the full string through ;END.");
+    // Sonder Gear 1.0 can include UnitName's second return value (realm).
+    if (pieces.length && !pieces[0].includes(":") && !/^\d/.test(pieces[0])) pieces.shift();
     data = { name, items: {}, ench: {}, inv: {}, ids: {} };
     for (const piece of pieces) {
-      const match = /^(\d+):(\d+):(\d*):INVTYPE_([A-Z0-9]+):(.+)$/.exec(piece);
-      if (!match) invalid();
+      const match = /^(\d+):(\d+):(\d*):INVTYPE_([A-Z0-9_]+):(.+)$/.exec(piece);
+      if (!match) throw new Error("An equipment entry is unreadable. Copy the entire /sg string again.");
       const [, index, id, enchant, type, item] = match;
       const slot = inventorySlots[index];
       if (!slot) continue;
