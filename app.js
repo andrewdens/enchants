@@ -789,83 +789,7 @@ function toggleBurgerVision() {
   if (open) { renderBurgerVision(); p.scrollIntoView({ behavior: "smooth", block: "start" }); }
 }
 
-const inventorySlots = { 1: "Head", 2: "Necklace", 5: "Chest", 7: "Legs", 8: "Boots",
-  9: "Bracer", 10: "Gloves", 15: "Cloak", 16: "Weapon", 17: "Off-hand", 18: "Ranged" };
-
-function parseGear(raw, member) {
-  const invalid = () => { throw new Error("Paste a complete WoW or planner export."); };
-  let data;
-  if (raw.startsWith("{")) {
-    try { data = JSON.parse(raw); } catch { invalid(); }
-    if (data.version !== 1 || !data.items || !data.ench || !data.inv) invalid();
-  } else if (raw.startsWith("SG1;")) {
-    const [, name, ...pieces] = raw.split(";");
-    if (pieces.pop() !== "END") invalid();
-    data = { name, items: {}, ench: {}, inv: {}, ids: {} };
-    for (const piece of pieces) {
-      const match = /^(\d+):(\d+):(\d*):INVTYPE_([A-Z0-9]+):(.+)$/.exec(piece);
-      if (!match) invalid();
-      const [, index, id, enchant, type, item] = match;
-      const slot = inventorySlots[index];
-      if (!slot) continue;
-      if (data.items[slot]) invalid();
-      data.items[slot] = item;
-      data.ids[slot] = id;
-      if (+enchant) data.ench[slot] = "Enchant #" + enchant;
-      if (slot === "Weapon" || slot === "Off-hand") data.inv[slot] = type === "2HWEAPON" ? "TWOHWEAPON" : type;
-    }
-  } else {
-    const fields = raw.split(";");
-    if (fields.length !== 19) invalid();
-    data = { name: fields[0], items: {}, ench: {}, inv: {} };
-    for (const [index, slot] of Object.entries(inventorySlots)) {
-      if (!fields[index]) continue;
-      const match = /^(\d+):(\d*):INVTYPE_([A-Z0-9]+)$/.exec(fields[index]);
-      if (!match) invalid();
-      const [, id, enchant, type] = match;
-      data.items[slot] = iname(id);
-      if (+enchant) data.ench[slot] = "Enchant #" + enchant;
-      if (slot === "Weapon" || slot === "Off-hand") data.inv[slot] = type === "2HWEAPON" ? "TWOHWEAPON" : type;
-    }
-  }
-  if (data.name !== member.name) throw new Error("Select the character matching this export first.");
-  const gear = { ids: {}, items: {}, ench: {}, inv: {}, checked: [], miss: [] };
-  for (const slot of SLOT_ORDER) {
-    const item = data.items[slot], enchant = data.ench[slot], type = data.inv[slot];
-    if (item === undefined) continue;
-    if (![item, enchant, type].every(v => v === undefined || (typeof v === "string" && v.trim() && v.length <= 200))) invalid();
-    gear.items[slot] = item;
-    if (typeof data.ids?.[slot] === "string" && /^\d+$/.test(data.ids[slot])) gear.ids[slot] = data.ids[slot];
-    gear.checked.push(slot);
-    if (enchant) gear.ench[slot] = enchant;
-    else gear.miss.push(slot);
-    if (type) gear.inv[slot] = type;
-  }
-  if (!gear.checked.length) invalid();
-  return gear;
-}
-
 function chooseMember(m) {
-  const panel = $("#gear"), field = $("#gear-data"), status = $("#gear-status");
-  const original = m.original || m;
-  panel.hidden = false;
-  field.value = status.textContent = "";
-  $("#gear-reset").hidden = !m.original;
-  $("#gear-reset").onclick = () => chooseMember(original);
-  $("#gear-export").onclick = () => {
-    field.value = JSON.stringify({ version: 1, name: m.name, ids: m.ids, items: m.items, ench: m.ench || {}, inv: m.inv || {} });
-    field.select();
-    status.textContent = "Copy the selected gear with Ctrl+C or Cmd+C.";
-  };
-  $("#gear-use").onclick = () => {
-    let gear;
-    try { gear = parseGear(field.value.trim(), original); }
-    catch (err) { status.textContent = err.message; return; }
-    const spec = S.spec;
-    chooseMember({ ...original, ...gear, original });
-    if (spec && spec !== S.spec) chooseSpec(spec);
-    status.textContent = "Imported " + gear.checked.length + " tracked items. Shared links still use armory gear.";
-  };
   S.member = m;
   updateBurgerGate();
   $("#search").value = m.name;
@@ -878,12 +802,12 @@ function chooseMember(m) {
     el("div", { class: "badge", style: `background:${CLASSES[cls]?.color || "#888"}` }, el("img", { src: m.img?.avatar || classIcon(cls), alt: cls })),
     el("div", {},
       el("div", { class: "nm" }, m.name, el("a", { class: "armory", href: armoryUrl(m), target: "_blank", rel: "noopener", text: "Armory ↗" })),
-      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls}${m.original ? " · Imported gear" : ""}` }),
+      el("div", { class: "ds", text: `Level ${m.level} ${m.spec ? m.spec + " " : ""}${cls}` }),
       missing.length
         ? el("div", { class: "ds miss", text: `Missing: ${missing.map(s => SLOT_LABEL[s] || s).join(", ")}` })
         : el("div", { class: "ds ok", text: "Every tracked slot is enchanted" })));
 
-  renderRoster(cls, original);
+  renderRoster(cls, m);
   $("#upgrade-wrap").hidden = false;
   S.cls = cls;
   const spec = guessSpec(m);

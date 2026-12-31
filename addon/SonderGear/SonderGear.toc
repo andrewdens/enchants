@@ -1,5 +1,0 @@
-## Interface: 16001
-## Title: Sonder Gear
-## Notes: Type /sg to export equipped gear for the Sonder planner.
-## Version: 1.0.0
-SonderGear.lua
