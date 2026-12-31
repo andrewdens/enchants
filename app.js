@@ -940,7 +940,14 @@ function setupSearch() {
 }
 
 /* ------------------------------------------------------------------ boot */
-async function getJSON(url) { try { const r = await fetch(url, { cache: "no-cache" }); return r.ok ? r.json() : null; } catch { return null; } }
+// Use the snapshots published by the guild's hourly refresh, independent of this fork.
+const guildDataURL = "https://raw.githubusercontent.com/sonderburger/enchants/main/data/";
+async function getJSON(url) {
+  try {
+    const r = await fetch(url, { cache: "no-cache" });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
 document.addEventListener("error", e => {          // icon CDN unreachable: fall back to a coloured letter
   const img = e.target;
   if (img.tagName !== "IMG" || img.dataset.fb || img.closest(".vats-fig")) return;
@@ -950,9 +957,13 @@ document.addEventListener("error", e => {          // icon CDN unreachable: fall
   img.replaceWith(span);
 }, true);
 async function boot() {
-  S.cat = await getJSON("data/catalog.json");
+  const [catalog, live, guild] = await Promise.all([
+    getJSON("data/catalog.json"),
+    getJSON(guildDataURL + "prices.json"),
+    getJSON(guildDataURL + "guild.json"),
+  ]);
+  S.cat = catalog;
   if (!S.cat) { document.body.prepend(el("p", { class: "warn", text: "Could not load data/catalog.json" })); return; }
-  const live = await getJSON("data/prices.json");
   let priceSrc = "TSM";
   if (live?.p && Object.keys(live.p).length) {
     for (const [id, p] of Object.entries(live.p)) if (S.cat.items[id]) { S.cat.items[id].p = p; S.cat.items[id].s = "ah"; }
@@ -975,7 +986,7 @@ async function boot() {
     tickPrices(); setInterval(tickPrices, 60000);
   }
 
-  S.guild = await getJSON("data/guild.json");
+  S.guild = guild;
   // characters the armory has no gear for (very low level) can't be planned, so leave them off the lists
   if (S.guild?.members) S.guild.members = S.guild.members.filter(m => m.items && Object.keys(m.items).length);
   if (S.guild?.members?.length) {
